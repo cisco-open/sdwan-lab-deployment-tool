@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-import httpx
+import httpx2
 import requests
 import typer
 import yaml
@@ -56,11 +56,22 @@ SDWAN_ALL_NODE_DEFS: tuple[str, ...] = (
 )
 
 
+MIN_CML_VERSION = (2, 9)
+
+
 def connect_cml(cml_host: str, cml_user: str, cml_password: str) -> ClientLibrary:
     try:
-        cml = ClientLibrary(cml_host, username=cml_user, password=cml_password, ssl_verify=False)
+        # virl2-client's own check raises an opaque InitializationError on old CML;
+        # verify_cml_version reports the minimum clearly instead.
+        cml = ClientLibrary(
+            cml_host,
+            username=cml_user,
+            password=cml_password,
+            ssl_verify=False,
+            check_version=False,
+        )
         cml.system_info()
-    except httpx.TransportError as e:
+    except httpx2.TransportError as e:
         log.error("Cannot reach CML at %s: %s", cml_host, e)
         raise typer.Exit(1)
     except APIError:
@@ -261,8 +272,9 @@ def sign_csr(ca_cert_pem: str, ca_key_pem: str, csr_pem: str) -> str:
 
 def verify_cml_version(cml: ClientLibrary) -> None:
     version = cml.check_controller_version()
-    if version is None or (version.major, version.minor) < (2, 7):
-        log.error("CML 2.7 or later is required.")
+    # virl2-client 2.11 supports only the last 3 CML minor versions
+    if (version.major, version.minor) < MIN_CML_VERSION:
+        log.error("CML %s.%s or later is required (found %s).", *MIN_CML_VERSION, version)
         raise typer.Exit(1)
 
 

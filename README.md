@@ -10,7 +10,7 @@ It deploys a complete SD-WAN control plane (Manager, Validator, Controller) and 
 ## Requirements
 
 - Python 3.11 or newer
-- CML 2.7 or newer
+- CML 2.9 or newer
 - Cisco Catalyst SD-WAN Manager 20.15 or newer
 
 ## Installing
@@ -37,7 +37,33 @@ csdwan --version
 
 Both `sdwan-lab` and `csdwan` are available as CLI entry points.
 
-> After upgrading to a new version, run `csdwan setup` once before running other tasks.
+## Upgrading
+
+If you installed with uv:
+
+```sh
+uv tool upgrade catalyst-sdwan-lab
+```
+
+This keeps any extras you installed with, such as `[mcp]`.
+
+If you installed with pip, activate the same virtual environment and upgrade:
+
+```sh
+source venv/bin/activate
+pip install --upgrade catalyst-sdwan-lab
+```
+
+If you installed with MCP support, upgrade with `pip install --upgrade "catalyst-sdwan-lab[mcp]"` instead, so the MCP dependencies are upgraded too.
+
+Check the new version, then run `setup` once before running other tasks:
+
+```sh
+csdwan --version
+csdwan setup
+```
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed between versions.
 
 ## Usage
 
@@ -508,6 +534,8 @@ python3 -m venv venv
 source venv/bin/activate
 pip install --no-index --find-links=/path/to/catalyst_sdwan_lab_packages catalyst-sdwan-lab
 ```
+
+To upgrade later, download the new version the same way, transfer the folder, and run the same `pip install` command with `--upgrade` added.
 
 ## Windows (WSL)
 
