@@ -1,4 +1,4 @@
-# Catalyst SD-WAN Lab 3.2.2 [Unreleased]
+# Catalyst SD-WAN Lab 3.2.2 [Dec 3, 2026]
 
 - Update to `virl2-client` 2.11, which moved from `httpx` to `httpx2`; an unreachable CML is reported as `Cannot reach CML` again instead of a raw traceback
 - Raise the minimum supported CML version to 2.9 (`virl2-client` 2.11 supports only the last three CML minor versions)
