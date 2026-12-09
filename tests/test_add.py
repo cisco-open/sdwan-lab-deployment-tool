@@ -510,19 +510,39 @@ class TestDropUnsupportedVariables:
 
 class TestEdgeDeviceModel:
     @pytest.mark.parametrize(
-        ("version", "sdrouting", "expected"),
+        ("manager", "edge", "generation", "sdrouting", "expected"),
         [
-            ("26.1.1", False, "vedge-C8000V"),
-            ("17.18.01a", False, "vedge-C8000V"),
-            ("26.1.1", True, "vedge-C8000V-SD-ROUTING"),
-            ("27.1.1", False, "vedge-C8000V-G2"),
-            ("27.01.01", False, "vedge-C8000V-G2"),
-            ("27.1.1", True, "vedge-C8000V-G2-SD-ROUTING"),
-            ("28.1.1", False, "vedge-C8000V-G2"),
+            ("26.1.1", "26.1.1", None, False, "vedge-C8000V"),
+            ("27.1.1", "26.1.1", None, False, "vedge-C8000V"),
+            ("26.1.1", "27.1.1", None, False, "vedge-C8000V"),
+            ("27.1.1", "17.18.01a", None, False, "vedge-C8000V"),
+            ("26.1.1", "26.1.1", 1, False, "vedge-C8000V"),
+            ("26.1.1", "26.1.1", None, True, "vedge-C8000V-SD-ROUTING"),
+            ("27.1.1", "27.1.1", None, False, "vedge-C8000V-G2"),
+            ("27.01.01", "27.01.01", None, False, "vedge-C8000V-G2"),
+            ("28.1.1", "27.1.1", 2, False, "vedge-C8000V-G2"),
+            ("27.1.1", "27.1.1", None, True, "vedge-C8000V-G2-SD-ROUTING"),
+            ("27.1.1", "27.1.1", 1, False, "vedge-C8000V"),
+            ("27.1.1", "27.1.1", 1, True, "vedge-C8000V-SD-ROUTING"),
         ],
     )
-    def test_model_by_version(self, version: str, sdrouting: bool, expected: str) -> None:
-        assert _edge_device_model(version, sdrouting=sdrouting) == expected
+    def test_model_selection(
+        self,
+        manager: str,
+        edge: str,
+        generation: int | None,
+        sdrouting: bool,
+        expected: str,
+    ) -> None:
+        assert _edge_device_model(manager, edge, generation, sdrouting=sdrouting) == expected
+
+    @pytest.mark.parametrize(
+        ("manager", "edge"),
+        [("26.1.1", "27.1.1"), ("27.1.1", "26.1.1")],
+    )
+    def test_generation_2_rejected_below_27_1(self, manager: str, edge: str) -> None:
+        with pytest.raises(Exit):
+            _edge_device_model(manager, edge, 2)
 
 
 class TestFreeVedgeUuids:

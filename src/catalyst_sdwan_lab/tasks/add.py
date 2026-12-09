@@ -204,6 +204,7 @@ def run_edge(
     count: int,
     cpus: int | None = None,
     ram: int | None = None,
+    generation: int | None = None,
 ) -> None:
     with task_progress(console) as update:
         cml = connect_cml(cml_host, cml_user, cml_password)
@@ -215,9 +216,9 @@ def run_edge(
         update("Connecting to SD-WAN Manager...")
         client = connect_manager(manager_ip, manager_port, manager_user, manager_password)
         try:
+            model = _edge_device_model(client.get_manager_version(), version, generation)
             update("Checking available edge devices...")
             vedges = client.get_vedges()
-            model = _edge_device_model(version)
             free_uuids = _free_vedge_uuids(vedges, model)
             if count > len(free_uuids):
                 log.error(
@@ -320,6 +321,7 @@ def run_sdrouting(
     count: int,
     cpus: int | None = None,
     ram: int | None = None,
+    generation: int | None = None,
 ) -> None:
     with task_progress(console) as update:
         cml = connect_cml(cml_host, cml_user, cml_password)
@@ -331,9 +333,11 @@ def run_sdrouting(
         update("Connecting to SD-WAN Manager...")
         client = connect_manager(manager_ip, manager_port, manager_user, manager_password)
         try:
+            model = _edge_device_model(
+                client.get_manager_version(), version, generation, sdrouting=True
+            )
             update("Checking available SD-Routing devices...")
             vedges = client.get_vedges()
-            model = _edge_device_model(version, sdrouting=True)
             free_uuids = _free_vedge_uuids(vedges, model)
             if count > len(free_uuids):
                 log.error(
@@ -438,10 +442,24 @@ def _next_device_num(lab: Lab, num_re: re.Pattern[str]) -> str:
     return f"{(max(nums) + 1) if nums else 1:02d}"
 
 
-def _edge_device_model(version: str, sdrouting: bool = False) -> str:
-    # C8000V images from 27.1 onwards report a new chassis serial format (VG2-*) and register
-    # under a separate G2 device model, so they need UUIDs from the matching serial file entries.
-    base = "vedge-C8000V-G2" if parse_version(version) >= (27, 1, 0) else "vedge-C8000V"
+def _edge_device_model(
+    manager_version: str,
+    edge_version: str,
+    generation: int | None = None,
+    sdrouting: bool = False,
+) -> str:
+    # C8000V images from 27.1 onwards can register under a separate G2 device model (VG2-*
+    # serials), but only when Manager also runs 27.1+; older Managers know only G1.
+    g2_capable = min(parse_version(manager_version), parse_version(edge_version)) >= (27, 1, 0)
+    if generation == 2 and not g2_capable:
+        log.error(
+            "Generation 2 (vedge-C8000V-G2) requires Manager and edge version 27.1 or later "
+            "(Manager: %s, edge: %s).",
+            manager_version,
+            edge_version,
+        )
+        raise typer.Exit(1)
+    base = "vedge-C8000V-G2" if g2_capable and generation != 1 else "vedge-C8000V"
     return f"{base}-SD-ROUTING" if sdrouting else base
 
 

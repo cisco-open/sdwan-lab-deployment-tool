@@ -249,6 +249,7 @@ async def add_devices(
     persona: str = "compute-and-data",
     cpus: int | None = None,
     ram: int | None = None,
+    generation: int | None = None,
     cml_host: str | None = None,
     cml_user: str | None = None,
     cml_password: str | None = None,
@@ -271,6 +272,9 @@ async def add_devices(
                  Only applies when device_type is "manager"
         cpus: Override number of CPUs per node
         ram: Override RAM in MB per node
+        generation: C8000V generation for edge/sdrouting — 1 (vedge-C8000V) or
+                    2 (vedge-C8000V-G2). Default: 2 when Manager and edges run 27.1+,
+                    otherwise 1. Generation 2 is rejected below 27.1.
         cml_host: CML hostname or IP (or set CML_IP env var)
         cml_user: CML username (or set CML_USER env var)
         cml_password: CML password (or set CML_PASSWORD env var)
@@ -284,6 +288,8 @@ async def add_devices(
         return f"Error: Unknown device_type '{device_type}'. Valid: {valid}"
     if count < 1:
         return "Error: count must be at least 1."
+    if generation not in (None, 1, 2):
+        return "Error: generation must be 1 or 2."
 
     valid_personas = {"compute-and-data", "compute", "data"}
     if persona not in valid_personas:
@@ -330,6 +336,7 @@ async def add_devices(
             count=count,
             cpus=cpus,
             ram=ram,
+            generation=generation,
         )
     else:  # sdrouting
         job_id = start_job(
@@ -343,6 +350,7 @@ async def add_devices(
             count=count,
             cpus=cpus,
             ram=ram,
+            generation=generation,
         )
     return _started("add_devices", job_id)
 

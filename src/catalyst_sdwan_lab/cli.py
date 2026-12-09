@@ -386,6 +386,14 @@ def add(
     ram: Annotated[
         Optional[int], typer.Option("--ram", help="Override RAM in MB for each node")
     ] = None,
+    generation: Annotated[
+        Optional[int],
+        typer.Option(
+            "--gen", "--generation", min=1, max=2,
+            help="C8000V generation for edge/sdrouting: 1 (vedge-C8000V) or 2 "
+            "(vedge-C8000V-G2). Defaults to 2 when Manager and edges are 27.1+, else 1",
+        ),
+    ] = None,
 ) -> None:
     """Add devices to an existing SD-WAN lab."""
     if count < 1:
@@ -420,6 +428,7 @@ def add(
             count=count,
             cpus=cpus,
             ram=ram,
+            generation=generation,
         )
     elif device == "sdrouting":
         _add.run_sdrouting(
@@ -431,6 +440,7 @@ def add(
             count=count,
             cpus=cpus,
             ram=ram,
+            generation=generation,
         )
     elif device == "manager":
         _add.run_managers(

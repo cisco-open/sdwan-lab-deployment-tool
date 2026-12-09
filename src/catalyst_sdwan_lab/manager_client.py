@@ -41,6 +41,9 @@ class ManagerClient:
             raise ManagerAPIError("Failed to obtain XSRF token")
         self._session.headers["x-xsrf-token"] = token.text
 
+    def get_manager_version(self) -> str:
+        return self._get("/dataservice/client/server")["data"]["platformVersion"]
+
     def get_organization(self) -> str | None:
         data = self._get("/dataservice/settings/configuration/organization").get("data", [])
         return data[0].get("org") if data else None
