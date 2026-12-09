@@ -111,6 +111,16 @@ class TestResolveImage:
         cml = self._make_cml(["cat-sdwan-manager-20-18-2-1"])
         assert resolve_image(cml, "cat-sdwan-manager", "20.18.2.1") == "cat-sdwan-manager-20-18-2-1"
 
+    def test_non_numeric_controller_version_exact_match(self) -> None:
+        tag = "BLD_POLARIS_DEV_LATEST_20261012_003325"
+        cml = self._make_cml([f"cat-sdwan-controller-{tag}"])
+        assert resolve_image(cml, "cat-sdwan-controller", tag) == f"cat-sdwan-controller-{tag}"
+
+    def test_non_numeric_controller_version_missing_exits_cleanly(self) -> None:
+        cml = self._make_cml(["cat-sdwan-controller-20.15.1"])
+        with pytest.raises(Exit):
+            resolve_image(cml, "cat-sdwan-controller", "20.15.1a")
+
     def test_no_available_images_exits(self) -> None:
         cml = self._make_cml([])
         with pytest.raises(Exit):

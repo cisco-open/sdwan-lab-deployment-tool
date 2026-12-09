@@ -212,20 +212,20 @@ def find_image(
     normalized = _normalize_version(version)
     # CML image IDs sometimes use zero-padded segments (26.01.01) or dashes (20-18-2-1);
     # accept un-padded, dotted input for both
-    candidates = [version, normalized, version.replace(".", "-"), normalized.replace(".", "-")]
-    if node_type in ("cat-sdwan-controller", "cat-sdwan-validator"):
-        parts = version.split(".")
+    for candidate in (version, normalized, version.replace(".", "-"), normalized.replace(".", "-")):
+        if (image := images.get(f"{node_type}-{candidate}")) is not None:
+            return image
+    parts = version.split(".")
+    if node_type in ("cat-sdwan-controller", "cat-sdwan-validator") and parts[-1].isdigit():
         if len(parts) == 4 and parts[-1] == "1":
             fallback_version = ".".join(parts[:-1])
         else:
             parts[-1] = str(int(parts[-1]) - 1)
             fallback_version = ".".join(parts)
-        candidates += [fallback_version, fallback_version.replace(".", "-")]
-    for candidate in candidates:
-        if (image := images.get(f"{node_type}-{candidate}")) is not None:
-            if candidate not in (version, normalized):
-                log.debug("%s: using image %s for version %s", node_type, image["id"], version)
-            return image
+        for candidate in (fallback_version, fallback_version.replace(".", "-")):
+            if (image := images.get(f"{node_type}-{candidate}")) is not None:
+                log.debug("%s: exact version not found, using %s", node_type, candidate)
+                return image
     label = node_type.split("-")[2].title()
     versions = [img_id[len(node_type) + 1:] for img_id in images]
     log.error(
