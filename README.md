@@ -199,7 +199,7 @@ csdwan deploy [OPTIONS] <version>
 | `--bridge` | | Custom CML bridge for Manager (default: System Bridge) |
 | `--dns` | | DNS server for lab nodes |
 | `--retry` | | Resume Manager onboarding without recreating the lab |
-| `--serial-file` | | Custom `.viptela` serial file |
+| `--serial-file` | | Custom `.viptela` serial file (default: bundled file chosen by Manager version, see [Serial Files](#serial-files)) |
 | `--pki` | | Certificate signing mode: `enterprise` (default) or `cisco` (requires 20.18.2+) |
 | `--proxy-ip` | `PROXY_IP` | HTTP proxy hostname or IP for Manager's outbound connections |
 | `--proxy-port` | `PROXY_PORT` | HTTP proxy port (default: `80`) |
@@ -267,6 +267,7 @@ csdwan add [OPTIONS] <count> <device-type> <version>
 | `--persona` | | Manager cluster persona: `compute-and-data` (default), `compute`, `data` — only for `manager(s)` |
 | `--cpus` | | Override CPU count for each added node |
 | `--ram` | | Override RAM in MB for each added node |
+| `--gen`, `--generation` | | C8000V generation for `edge(s)` / `sdrouting`: `1` (`vedge-C8000V`) or `2` (`vedge-C8000V-G2`). Default `2` when both Manager and edge version are 27.1+, otherwise `1`. `2` is rejected below 27.1 |
 
 **Examples:**
 
@@ -277,6 +278,8 @@ csdwan add 1 validator 20.15.1
 csdwan add 2 controllers 20.15.1
 csdwan add 3 edges 20.15.1
 csdwan add 2 sdrouting 17.15.1
+csdwan add 2 edges 27.1.1           # C8000V-G2 on Manager 27.1+
+csdwan add 2 edges 27.1.1 --gen 1   # first-generation C8000V
 ```
 
 Adding managers deploys additional Manager nodes, sets up the cluster interface, enrolls them into the existing Manager cluster, and signs their certificates. The cluster switch is created automatically in the CML topology.
@@ -343,7 +346,7 @@ csdwan restore [OPTIONS] <backup>
 | `--manager-gateway` | `MANAGER_GATEWAY` | Manager default gateway (direct mode) |
 | `--manager-user` | `MANAGER_USER` | Manager username (default: `admin`) |
 | `--manager-pass` | `MANAGER_PASSWORD` | Manager password |
-| `--serial-file` | | Custom `.viptela` serial file (required if backup used one) |
+| `--serial-file` | | Custom `.viptela` serial file (required if backup used one; default: bundled file chosen by Manager version, see [Serial Files](#serial-files)) |
 | `--contr-version` | | Override control plane image version |
 | `--edge-version` | | Override edge image version |
 | `--delete-existing` | | Delete existing lab with the same name before restoring |
@@ -514,8 +517,18 @@ Per CML lab:
 - 6 SD-WAN Managers
 - 8 SD-WAN Validators
 - 12 SD-WAN Controllers
-- 20 SD-WAN Edges
-- 10 SD-Routing Edges
+- SD-WAN and SD-Routing edges, limited by the serial file (see below)
+
+### Serial Files
+
+Without `--serial-file`, `deploy` and `restore` upload a bundled serial file chosen by the Manager version:
+
+| Manager version | Serial file | SD-WAN Edges (C8000V) | SD-WAN Edges (C8000V-G2) | SD-Routing Edges (C8000V) |
+|---|---|---|---|---|
+| below 27.1 | `serialFile-g1.viptela` | 20 | — | 10 |
+| 27.1 and later | `serialFile-g2.viptela` | 20 | 20 | 15 |
+
+The G2 file contains every serial from the G1 file with the same organization name, so a backup taken before 27.1 can be restored onto Manager 27.1+.
 
 The full topology requires at least 9 nodes and is not supported on CML Free.
 
