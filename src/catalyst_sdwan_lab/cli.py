@@ -395,7 +395,7 @@ def add(
         typer.Option(
             "--gen", "--generation", min=1, max=2,
             help="C8000V generation for edge/sdrouting: 1 (vedge-C8000V) or 2 "
-            "(vedge-C8000V-G2). Defaults to 2 when Manager and edges are 27.1+, else 1",
+            "(vedge-C8000V-G2). Default: taken from the edge image; from 27.1 that is 2",
         ),
     ] = None,
 ) -> None:

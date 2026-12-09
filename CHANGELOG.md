@@ -1,3 +1,14 @@
+# Catalyst SD-WAN Lab (unreleased)
+
+- Add C8000V-G2 edge support for SD-WAN 27.1+: `images upload` recognizes `c8000vsr-x86_64-universalk9_*_serial.<ver>.qcow2` files, and `add edge`/`add sdrouting` onboard them as `vedge-C8000V-G2` (`vedge-C8000V-G2-SD-ROUTING`)
+- The edge generation now follows the uploaded image file, so engineering builds (e.g. `BLD_...`) work without a numeric version; a C8000V-G2 image requires Manager 27.1 or later
+- Add `--gen`/`--generation` to `add` (and `generation` to the MCP `add_devices` tool) to pick first-generation C8000V on 27.1+; a value that contradicts the image is an error
+- From 27.1, `cat-sdwan-edge-<ver>` is the C8000V-G2 image; first-generation C8000V images of 27.1+ are uploaded as `cat-sdwan-edge-g1-<ver>`, and `images delete` removes both
+- `deploy` and `restore` upload `serialFile-g2.viptela` (adds 20 C8000V-G2 serials) for Manager 27.1+ and `serialFile-g1.viptela` otherwise, unless `--serial-file` is given
+- `restore` keeps first-generation edges from older backups on the C8000V image when restoring onto 27.1+
+- Fix `restore --contr-version`/`--edge-version` writing the version as typed into the topology (e.g. `26.1.1` instead of the image `26.01.01`, or ignoring the controller version fallback), which made the lab import fail
+- `restore` now reports a backed-up image missing from CML before importing the lab
+
 # Catalyst SD-WAN Lab 3.2.2 [Dec 3, 2026]
 
 - Update to `virl2-client` 2.11, which moved from `httpx` to `httpx2`; an unreachable CML is reported as `Cannot reach CML` again instead of a raw traceback

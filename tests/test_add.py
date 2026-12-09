@@ -14,10 +14,11 @@ from catalyst_sdwan_lab.tasks.add import (
     _add_wan_edge_node,
     _drop_unsupported_variables,
     _edge_device_model,
+    _find_edge_image,
+    _is_c8000v_g2,
     _free_vedge_uuids,
     _next_device_num,
     _next_system_ip_num,
-    _resolve_edge_image,
     _wait_for_controllers_ready,
     _wait_for_csrs,
 )
@@ -511,69 +512,89 @@ class TestDropUnsupportedVariables:
 
 class TestEdgeDeviceModel:
     @pytest.mark.parametrize(
-        ("manager", "edge", "generation", "sdrouting", "expected"),
+        ("manager", "is_g2", "sdrouting", "expected"),
         [
-            ("26.1.1", "26.1.1", None, False, "vedge-C8000V"),
-            ("27.1.1", "26.1.1", None, False, "vedge-C8000V"),
-            ("26.1.1", "27.1.1", None, False, "vedge-C8000V"),
-            ("27.1.1", "17.18.01a", None, False, "vedge-C8000V"),
-            ("26.1.1", "26.1.1", 1, False, "vedge-C8000V"),
-            ("26.1.1", "26.1.1", None, True, "vedge-C8000V-SD-ROUTING"),
-            ("27.1.1", "27.1.1", None, False, "vedge-C8000V-G2"),
-            ("27.01.01", "27.01.01", None, False, "vedge-C8000V-G2"),
-            ("28.1.1", "27.1.1", 2, False, "vedge-C8000V-G2"),
-            ("27.1.1", "27.1.1", None, True, "vedge-C8000V-G2-SD-ROUTING"),
-            ("27.1.1", "27.1.1", 1, False, "vedge-C8000V"),
-            ("27.1.1", "27.1.1", 1, True, "vedge-C8000V-SD-ROUTING"),
+            ("26.1.1", False, False, "vedge-C8000V"),
+            ("27.1.1", False, False, "vedge-C8000V"),
+            ("26.1.1", False, True, "vedge-C8000V-SD-ROUTING"),
+            ("27.1.1", True, False, "vedge-C8000V-G2"),
+            ("27.01.01", True, False, "vedge-C8000V-G2"),
+            ("27.1.1", True, True, "vedge-C8000V-G2-SD-ROUTING"),
         ],
     )
-    def test_model_selection(
-        self,
-        manager: str,
-        edge: str,
-        generation: int | None,
-        sdrouting: bool,
-        expected: str,
+    def test_model_follows_image(
+        self, manager: str, is_g2: bool, sdrouting: bool, expected: str
     ) -> None:
-        assert _edge_device_model(manager, edge, generation, sdrouting=sdrouting) == expected
+        assert _edge_device_model(manager, is_g2, sdrouting=sdrouting) == expected
 
-    @pytest.mark.parametrize(
-        ("manager", "edge"),
-        [("26.1.1", "27.1.1"), ("27.1.1", "26.1.1")],
-    )
-    def test_generation_2_rejected_below_27_1(self, manager: str, edge: str) -> None:
+    def test_g2_image_rejected_on_old_manager(self) -> None:
         with pytest.raises(Exit):
-            _edge_device_model(manager, edge, 2)
+            _edge_device_model("26.1.1", True)
 
 
-class TestResolveEdgeImage:
-    def _cml(self, *ids: str) -> MagicMock:
+class TestIsC8000vG2:
+    @pytest.mark.parametrize(
+        ("disk_image", "expected"),
+        [
+            ("c8000vsr-x86_64-universalk9_8G_serial.27.01.01.qcow2", True),
+            ("c8000v-universalk9_8G_serial.27.01.01.qcow2", False),
+            (None, False),
+        ],
+    )
+    def test_reads_generation_from_file_name(self, disk_image: str | None, expected: bool) -> None:
+        assert _is_c8000v_g2({"id": "x", "disk_image": disk_image}) is expected
+
+
+class TestFindEdgeImage:
+    G2_FILE = "c8000vsr-x86_64-universalk9_8G_serial.27.01.01.qcow2"
+    G1_FILE = "c8000v-universalk9_8G_serial.27.01.01.qcow2"
+
+    def _cml(self, **images: str) -> MagicMock:
         cml = MagicMock()
         cml.definitions.image_definitions_for_node_definition.return_value = [
-            {"id": i} for i in ids
+            {"id": i, "disk_image": d} for i, d in images.items()
         ]
         return cml
 
-    def test_g2_uses_plain_id(self) -> None:
-        cml = self._cml("cat-sdwan-edge-27.01.01", "cat-sdwan-edge-g1-27.01.01")
-        assert _resolve_edge_image(cml, "27.1.1", "vedge-C8000V-G2") == "cat-sdwan-edge-27.01.01"
+    def _both(self) -> MagicMock:
+        return self._cml(**{
+            "cat-sdwan-edge-27.01.01": self.G2_FILE,
+            "cat-sdwan-edge-g1-27.01.01": self.G1_FILE,
+        })
 
-    def test_g1_from_27_1_uses_g1_id(self) -> None:
-        cml = self._cml("cat-sdwan-edge-27.01.01", "cat-sdwan-edge-g1-27.01.01")
-        assert (
-            _resolve_edge_image(cml, "27.1.1", "vedge-C8000V-SD-ROUTING")
-            == "cat-sdwan-edge-g1-27.01.01"
-        )
+    def test_default_uses_plain_id(self) -> None:
+        assert _find_edge_image(self._both(), "27.1.1", None)["id"] == "cat-sdwan-edge-27.01.01"
 
-    def test_g1_below_27_1_uses_plain_id(self) -> None:
-        cml = self._cml("cat-sdwan-edge-26.02.01")
-        assert _resolve_edge_image(cml, "26.2.1", "vedge-C8000V") == "cat-sdwan-edge-26.02.01"
+    def test_gen_1_from_27_1_uses_g1_id(self) -> None:
+        assert _find_edge_image(self._both(), "27.1.1", 1)["id"] == "cat-sdwan-edge-g1-27.01.01"
 
-    def test_missing_g2_image_fails_with_hint(self, caplog: pytest.LogCaptureFixture) -> None:
-        cml = self._cml("cat-sdwan-edge-g1-27.01.01")
+    def test_below_27_1_uses_plain_id(self) -> None:
+        cml = self._cml(**{
+            "cat-sdwan-edge-26.02.01": "c8000v-universalk9_8G_serial.26.02.01.qcow2",
+        })
+        assert _find_edge_image(cml, "26.2.1", None)["id"] == "cat-sdwan-edge-26.02.01"
+
+    def test_engineering_build(self) -> None:
+        tag = "BLD_POLARIS_DEV_LATEST_20261012_003325"
+        cml = self._cml(**{
+            f"cat-sdwan-edge-{tag}": f"c8000vsr-x86_64-universalk9_8G_serial.{tag}.qcow2",
+        })
+        assert _find_edge_image(cml, tag, None)["id"] == f"cat-sdwan-edge-{tag}"
+
+    @pytest.mark.parametrize(("disk_image", "generation"), [(G1_FILE, 2), (G2_FILE, 1)])
+    def test_gen_must_match_image(self, disk_image: str, generation: int) -> None:
+        cml = self._cml(**{
+            "cat-sdwan-edge-27.01.01": disk_image,
+            "cat-sdwan-edge-g1-27.01.01": disk_image,
+        })
         with pytest.raises(Exit):
-            _resolve_edge_image(cml, "27.1.1", "vedge-C8000V-G2")
-        assert "c8000vsr-x86_64" in caplog.text and "--gen 1" in caplog.text
+            _find_edge_image(cml, "27.1.1", generation)
+
+    def test_missing_image_fails_with_hint(self, caplog: pytest.LogCaptureFixture) -> None:
+        cml = self._cml(**{"cat-sdwan-edge-g1-27.01.01": self.G1_FILE})
+        with pytest.raises(Exit):
+            _find_edge_image(cml, "27.1.1", None)
+        assert "--gen 1" in caplog.text
 
 
 class TestFreeVedgeUuids:

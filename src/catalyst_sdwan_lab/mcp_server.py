@@ -272,8 +272,8 @@ async def add_devices(
         cpus: Override number of CPUs per node
         ram: Override RAM in MB per node
         generation: C8000V generation for edge/sdrouting — 1 (vedge-C8000V) or
-                    2 (vedge-C8000V-G2). Default: 2 when Manager and edges run 27.1+,
-                    otherwise 1. Generation 2 is rejected below 27.1.
+                    2 (vedge-C8000V-G2). Default: taken from the edge image (c8000vsr
+                    is 2, c8000v is 1); from 27.1 that is 2. G2 requires Manager 27.1+.
         cml_host: CML hostname or IP (or set CML_IP env var)
         cml_user: CML username (or set CML_USER env var)
         cml_password: CML password (or set CML_PASSWORD env var)

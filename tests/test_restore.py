@@ -1,14 +1,17 @@
 import json
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
+from typer import Exit
 
 from catalyst_sdwan_lab.tasks.restore import (
     _controllers_have_device_template,
-    _edge_image_version,
     _find_backup_root,
     _find_primary_manager_id,
+    _g1_edge_image_version,
     _load_backup,
+    _resolve_images,
 )
 
 
@@ -134,15 +137,68 @@ class TestControllersHaveDeviceTemplate:
         assert _controllers_have_device_template(tmp_path) is True
 
 
-class TestEdgeImageVersion:
+class TestG1EdgeImageVersion:
     def _node(self, uuid: str) -> dict:
         return {"node_definition": "cat-sdwan-edge", "configuration": f" - uuid : {uuid}\n"}
 
     def test_g1_edge_on_27_1_uses_g1_image(self) -> None:
-        assert _edge_image_version(self._node("C8K-ABC"), "27.01.01") == "g1-27.01.01"
+        assert _g1_edge_image_version(self._node("C8K-ABC"), "27.01.01") == "g1-27.01.01"
 
     def test_g1_edge_below_27_1_unchanged(self) -> None:
-        assert _edge_image_version(self._node("C8K-ABC"), "26.02.01") == "26.02.01"
+        assert _g1_edge_image_version(self._node("C8K-ABC"), "26.02.01") == "26.02.01"
 
     def test_g2_edge_unchanged(self) -> None:
-        assert _edge_image_version(self._node("VG2-ABC"), "27.01.01") == "27.01.01"
+        assert _g1_edge_image_version(self._node("VG2-ABC"), "27.01.01") == "27.01.01"
+
+
+class TestResolveImages:
+    def _cml(self, images: dict[str, list[str]]) -> MagicMock:
+        cml = MagicMock()
+        cml.definitions.image_definitions_for_node_definition.side_effect = (
+            lambda node_def: [{"id": i} for i in images.get(node_def, [])]
+        )
+        return cml
+
+    def _edge(self, image: str, uuid: str = "C8K-ABC") -> dict:
+        return {
+            "node_definition": "cat-sdwan-edge",
+            "image_definition": image,
+            "configuration": f" - uuid : {uuid}\n",
+        }
+
+    def test_override_writes_resolved_id(self) -> None:
+        cml = self._cml({"cat-sdwan-edge": ["cat-sdwan-edge-26.01.01"]})
+        topology = {"nodes": [self._edge("cat-sdwan-edge-20.15.01")]}
+        _resolve_images(cml, topology, None, "26.1.1")
+        assert topology["nodes"][0]["image_definition"] == "cat-sdwan-edge-26.01.01"
+
+    def test_override_uses_controller_fallback(self) -> None:
+        cml = self._cml({"cat-sdwan-controller": ["cat-sdwan-controller-20.18.2"]})
+        node = {
+            "node_definition": "cat-sdwan-controller",
+            "image_definition": "cat-sdwan-controller-20.15.1",
+        }
+        topology = {"nodes": [node]}
+        _resolve_images(cml, topology, "20.18.2.1", None)
+        assert node["image_definition"] == "cat-sdwan-controller-20.18.2"
+
+    def test_g1_edge_override_on_27_1_uses_g1_image(self) -> None:
+        cml = self._cml({
+            "cat-sdwan-edge": ["cat-sdwan-edge-27.01.01", "cat-sdwan-edge-g1-27.01.01"],
+        })
+        g1, g2 = self._edge("cat-sdwan-edge-26.01.01"), self._edge("x", uuid="VG2-ABC")
+        _resolve_images(cml, {"nodes": [g1, g2]}, None, "27.01.01")
+        assert g1["image_definition"] == "cat-sdwan-edge-g1-27.01.01"
+        assert g2["image_definition"] == "cat-sdwan-edge-27.01.01"
+
+    def test_no_override_keeps_backed_up_id(self) -> None:
+        tag = "cat-sdwan-edge-BLD_POLARIS_DEV_LATEST_20261012_003325"
+        cml = self._cml({"cat-sdwan-edge": [tag]})
+        topology = {"nodes": [self._edge(tag)]}
+        _resolve_images(cml, topology, None, None)
+        assert topology["nodes"][0]["image_definition"] == tag
+
+    def test_no_override_missing_image_fails(self) -> None:
+        cml = self._cml({"cat-sdwan-edge": []})
+        with pytest.raises(Exit):
+            _resolve_images(cml, {"nodes": [self._edge("cat-sdwan-edge-26.01.01")]}, None, None)

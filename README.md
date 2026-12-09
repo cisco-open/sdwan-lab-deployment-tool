@@ -277,7 +277,7 @@ csdwan add [OPTIONS] <count> <device-type> <version>
 | `--persona` | | Manager cluster persona: `compute-and-data` (default), `compute`, `data` — only for `manager(s)` |
 | `--cpus` | | Override CPU count for each added node |
 | `--ram` | | Override RAM in MB for each added node |
-| `--gen`, `--generation` | | C8000V generation for `edge(s)` / `sdrouting`: `1` (`vedge-C8000V`) or `2` (`vedge-C8000V-G2`). Default `2` when both Manager and edge version are 27.1+, otherwise `1`. `2` is rejected below 27.1 |
+| `--gen`, `--generation` | | C8000V generation for `edge(s)` / `sdrouting`: `1` (`vedge-C8000V`) or `2` (`vedge-C8000V-G2`). Default: taken from the edge image (`c8000vsr` → `2`, `c8000v` → `1`), so `2` from 27.1. G2 requires Manager 27.1+ |
 
 **Examples:**
 

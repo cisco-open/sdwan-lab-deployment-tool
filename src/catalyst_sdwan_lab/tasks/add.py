@@ -38,6 +38,7 @@ from .utils import (
     detect_ip_type,
     enroll_cluster_manager,
     ensure_cluster_ip_configured,
+    find_image,
     find_lab,
     g1_image_version,
     load_certs,
@@ -209,15 +210,16 @@ def run_edge(
 ) -> None:
     with task_progress(console) as update:
         cml = connect_cml(cml_host, cml_user, cml_password)
-        update("Checking lab...")
+        update("Checking lab and images...")
         lab, manager_ip, manager_port = find_lab(cml, lab_name)
         ip_type = detect_ip_type(lab)
+        edge_image = _find_edge_image(cml, version, generation)
+        is_g2 = _is_c8000v_g2(edge_image)
 
         update("Connecting to SD-WAN Manager...")
         client = connect_manager(manager_ip, manager_port, manager_user, manager_password)
         try:
-            model = _edge_device_model(client.get_manager_version(), version, generation)
-            image_id = _resolve_edge_image(cml, version, model)
+            model = _edge_device_model(client.get_manager_version(), is_g2)
             update("Checking available edge devices...")
             vedges = client.get_vedges()
             free_uuids = _free_vedge_uuids(vedges, model)
@@ -282,7 +284,7 @@ def run_edge(
             for i, (num, uuid) in enumerate(zip(nums, uuids), 1):
                 update(f"Adding Edge{num} to CML ({i}/{count})...")
                 node = _add_wan_edge_node(
-                    lab, f"Edge{num}", image_id, bootstrap_configs[uuid], True, cpus, ram,
+                    lab, f"Edge{num}", edge_image["id"], bootstrap_configs[uuid], True, cpus, ram,
                 )
                 node.start()
                 nodes.append(node)
@@ -326,17 +328,16 @@ def run_sdrouting(
 ) -> None:
     with task_progress(console) as update:
         cml = connect_cml(cml_host, cml_user, cml_password)
-        update("Checking lab...")
+        update("Checking lab and images...")
         lab, manager_ip, manager_port = find_lab(cml, lab_name)
         ip_type = detect_ip_type(lab)
+        edge_image = _find_edge_image(cml, version, generation)
+        is_g2 = _is_c8000v_g2(edge_image)
 
         update("Connecting to SD-WAN Manager...")
         client = connect_manager(manager_ip, manager_port, manager_user, manager_password)
         try:
-            model = _edge_device_model(
-                client.get_manager_version(), version, generation, sdrouting=True
-            )
-            image_id = _resolve_edge_image(cml, version, model)
+            model = _edge_device_model(client.get_manager_version(), is_g2, sdrouting=True)
             update("Checking available SD-Routing devices...")
             vedges = client.get_vedges()
             free_uuids = _free_vedge_uuids(vedges, model)
@@ -402,7 +403,8 @@ def run_sdrouting(
             for i, (num, uuid) in enumerate(zip(nums, uuids), 1):
                 update(f"Adding SD-Edge{num} to CML ({i}/{count})...")
                 node = _add_wan_edge_node(
-                    lab, f"SD-Edge{num}", image_id, bootstrap_configs[uuid], False, cpus, ram,
+                    lab, f"SD-Edge{num}", edge_image["id"], bootstrap_configs[uuid], False,
+                    cpus, ram,
                 )
                 node.start()
                 nodes.append(node)
@@ -443,36 +445,34 @@ def _next_device_num(lab: Lab, num_re: re.Pattern[str]) -> str:
     return f"{(max(nums) + 1) if nums else 1:02d}"
 
 
-def _edge_device_model(
-    manager_version: str,
-    edge_version: str,
-    generation: int | None = None,
-    sdrouting: bool = False,
-) -> str:
-    # C8000V images from 27.1 onwards can register under a separate G2 device model (VG2-*
-    # serials), but only when Manager also runs 27.1+; older Managers know only G1.
-    g2_capable = min(parse_version(manager_version), parse_version(edge_version)) >= (27, 1, 0)
-    if generation == 2 and not g2_capable:
+def _find_edge_image(cml: ClientLibrary, version: str, generation: int | None) -> dict[str, Any]:
+    if generation == 1:
+        hint = f"Upload c8000v-universalk9_*_serial.{version}.qcow2 with 'images upload'."
+        image = find_image(cml, "cat-sdwan-edge", g1_image_version(version), hint)
+    else:
+        hint = "Upload it with 'images upload', or use --gen 1 for a C8000V image."
+        image = find_image(cml, "cat-sdwan-edge", version, hint)
+    image_generation = 2 if _is_c8000v_g2(image) else 1
+    if generation is not None and generation != image_generation:
         log.error(
-            "Generation 2 (vedge-C8000V-G2) requires Manager and edge version 27.1 or later "
-            "(Manager: %s, edge: %s).",
-            manager_version,
-            edge_version,
+            "--gen %d does not match image %s (%s).",
+            generation, image["id"], image.get("disk_image") or "unknown file",
         )
         raise typer.Exit(1)
-    base = "vedge-C8000V-G2" if g2_capable and generation != 1 else "vedge-C8000V"
-    return f"{base}-SD-ROUTING" if sdrouting else base
+    return image
 
 
-def _resolve_edge_image(cml: ClientLibrary, version: str, model: str) -> str:
-    if model.startswith("vedge-C8000V-G2"):
-        hint = (
-            f"Upload c8000vsr-x86_64-universalk9_*_serial.{version}.qcow2 with "
-            "'images upload', or use --gen 1."
-        )
-        return resolve_image(cml, "cat-sdwan-edge", version, hint)
-    hint = f"Upload c8000v-universalk9_*_serial.{version}.qcow2 with 'images upload'."
-    return resolve_image(cml, "cat-sdwan-edge", g1_image_version(version), hint)
+def _is_c8000v_g2(image: dict[str, Any]) -> bool:
+    # The file name tells the generation; the version string can't (e.g. engineering builds)
+    return (image.get("disk_image") or "").startswith("c8000vsr-")
+
+
+def _edge_device_model(manager_version: str, is_g2: bool, sdrouting: bool = False) -> str:
+    if is_g2 and parse_version(manager_version) < (27, 1, 0):
+        log.error("C8000V-G2 images require Manager 27.1 or later (Manager: %s).", manager_version)
+        raise typer.Exit(1)
+    model = "vedge-C8000V-G2" if is_g2 else "vedge-C8000V"
+    return f"{model}-SD-ROUTING" if sdrouting else model
 
 
 def _free_vedge_uuids(vedges: list[dict[str, Any]], model: str) -> list[str]:

@@ -51,8 +51,10 @@ class TestParseFilename:
         result = _parse_filename("c8000v-universalk9_8G_serial.27.01.01.qcow2")
         assert result == ("cat-sdwan-edge", "g1-27.01.01")
 
-    def test_c8000v_g2_below_27_1_skipped(self):
-        assert _parse_filename("c8000vsr-x86_64-universalk9_8G_serial.26.02.01.qcow2") is None
+    def test_c8000v_g2_engineering_build(self):
+        tag = "BLD_POLARIS_DEV_LATEST_20261012_003325"
+        result = _parse_filename(f"c8000vsr-x86_64-universalk9_8G_serial.{tag}.qcow2")
+        assert result == ("cat-sdwan-edge", tag)
 
     def test_unrecognized_returns_none(self):
         assert _parse_filename("some-random-file.qcow2") is None

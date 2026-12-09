@@ -175,11 +175,9 @@ def parse_version(version: str) -> tuple[int, int, int]:
     return major, minor, patch
 
 
-def default_serial_file(manager_version: str) -> Path:
-    # The G2 file adds C8000V-G2 (VG2-*) chassis, which only Manager 27.1+ supports
-    if parse_version(manager_version) >= (27, 1, 0):
-        return G2_SERIAL_FILE
-    return G1_SERIAL_FILE
+def g1_serial_file(manager_version: str) -> Path | None:
+    # Managers before 27.1 don't know the C8000V-G2 (VG2-*) chassis in the default G2 file
+    return G1_SERIAL_FILE if parse_version(manager_version) < (27, 1, 0) else None
 
 
 def g1_image_version(version: str) -> str:
@@ -199,24 +197,20 @@ def _normalize_version(version: str) -> str:
 
 
 def resolve_image(cml: ClientLibrary, node_type: str, version: str, hint: str = "") -> str:
-    available = [
-        img["id"]
+    return find_image(cml, node_type, version, hint)["id"]
+
+
+def find_image(
+    cml: ClientLibrary, node_type: str, version: str, hint: str = ""
+) -> dict[str, Any]:
+    images = {
+        img["id"]: img
         for img in cml.definitions.image_definitions_for_node_definition(node_type)
-    ]
-    exact = f"{node_type}-{version}"
-    if exact in available:
-        return exact
+    }
     normalized = _normalize_version(version)
-    # CML image IDs sometimes use zero-padded segments (26.01.01); accept un-padded input too
-    if normalized != version and f"{node_type}-{normalized}" in available:
-        return f"{node_type}-{normalized}"
-    # CML image IDs sometimes use dashes instead of dots (e.g. 20-18-2-1)
-    dash_version = version.replace(".", "-")
-    if f"{node_type}-{dash_version}" in available:
-        return f"{node_type}-{dash_version}"
-    normalized_dash = normalized.replace(".", "-")
-    if normalized_dash != dash_version and f"{node_type}-{normalized_dash}" in available:
-        return f"{node_type}-{normalized_dash}"
+    # CML image IDs sometimes use zero-padded segments (26.01.01) or dashes (20-18-2-1);
+    # accept un-padded, dotted input for both
+    candidates = [version, normalized, version.replace(".", "-"), normalized.replace(".", "-")]
     if node_type in ("cat-sdwan-controller", "cat-sdwan-validator"):
         parts = version.split(".")
         if len(parts) == 4 and parts[-1] == "1":
@@ -224,12 +218,14 @@ def resolve_image(cml: ClientLibrary, node_type: str, version: str, hint: str = 
         else:
             parts[-1] = str(int(parts[-1]) - 1)
             fallback_version = ".".join(parts)
-        for fv in (fallback_version, fallback_version.replace(".", "-")):
-            if f"{node_type}-{fv}" in available:
-                log.debug("%s: exact version not found, using %s", node_type, fv)
-                return f"{node_type}-{fv}"
+        candidates += [fallback_version, fallback_version.replace(".", "-")]
+    for candidate in candidates:
+        if (image := images.get(f"{node_type}-{candidate}")) is not None:
+            if candidate not in (version, normalized):
+                log.debug("%s: using image %s for version %s", node_type, image["id"], version)
+            return image
     label = node_type.split("-")[2].title()
-    versions = [img_id[len(node_type) + 1:] for img_id in available]
+    versions = [img_id[len(node_type) + 1:] for img_id in images]
     log.error(
         "%s image %s not found in CML. Available: %s.%s",
         label, version, ", ".join(versions) or "none", f" {hint}" if hint else "",

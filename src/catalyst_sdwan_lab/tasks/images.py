@@ -25,7 +25,6 @@ from .utils import (
     console,
     g1_image_version,
     make_updater,
-    parse_version,
     task_progress,
 )
 
@@ -60,9 +59,6 @@ def _parse_filename(filename: str) -> tuple[str, str] | None:
         return _VIPTELA_TYPE_MAP[m.group(1)], m.group(2)
     m = _C8000V_RE.match(filename)
     if m:
-        if parse_version(m.group(1)) < (27, 1, 0):
-            log.warning("Skipping %s: C8000V-G2 images require version 27.1 or later", filename)
-            return None
         return "cat-sdwan-edge", m.group(1)
     m = _C8000V_G1_RE.match(filename)
     if m:

@@ -16,6 +16,7 @@ from catalyst_sdwan_lab.ssh_client import fix_sdrouting_default_route
 
 from .delete import run as _delete_lab
 from .utils import (
+    G2_SERIAL_FILE,
     SDWAN_CTRL_NODE_DEFS,
     Certs,
     check_serial_file_match,
@@ -24,12 +25,12 @@ from .utils import (
     configure_manager,
     connect_cml,
     console,
-    default_serial_file,
     dump_topology,
     enroll_cluster_manager,
     ensure_cluster_ip_configured,
     extract_org_name,
     g1_image_version,
+    g1_serial_file,
     load_certs,
     node_config_text,
     onboard_control_components,
@@ -89,7 +90,7 @@ def run(
         backup_version = raw_version if raw_version and raw_version[0].isdigit() else "20.15"
         version = control_version or backup_version
 
-        serial_file = serial_file or default_serial_file(version)
+        serial_file = serial_file or g1_serial_file(version) or G2_SERIAL_FILE
         try:
             org_name = extract_org_name(serial_file)
         except ValueError as e:
@@ -103,7 +104,7 @@ def run(
             raise typer.Exit(1)
 
         update("Checking images...")
-        _check_images(cml, topology, control_version, edge_version)
+        _resolve_images(cml, topology, control_version, edge_version)
 
         if delete_existing:
             update("Removing existing lab...")
@@ -126,8 +127,7 @@ def run(
                 update("Patching topology...")
                 _patch_topology(
                     topology, lab_name, manager_ip, manager_mask, manager_gateway,
-                    manager_port, manager_user, manager_password, patty,
-                    control_version, edge_version, cml,
+                    manager_port, manager_user, manager_password, patty, cml,
                 )
                 topology_yaml = dump_topology(topology)
                 update("Importing lab into CML...")
@@ -265,35 +265,42 @@ def _load_backup(backup: Path) -> tuple[dict[str, Any], Path, Any]:
     return yaml.safe_load((root / "topology.yaml").read_text()), root / "manager_configs", None
 
 
-def _check_images(
+def _resolve_images(
     cml: Any,
     topology: dict[str, Any],
     control_version: str | None,
     edge_version: str | None,
 ) -> None:
-    nodes = topology_nodes(topology)
-    checked: set[str] = set()
-    for node in nodes:
+    # Writes the image ID CML actually has into each node, so a version override given as
+    # 26.1.1 lands as cat-sdwan-edge-26.01.01 (or a controller fallback) in the imported lab
+    available: dict[str, set[str]] = {}
+    resolved: dict[tuple[str, str], str] = {}
+    for node in topology_nodes(topology):
         node_def = node.get("node_definition", "")
-        if node_def not in SDWAN_CTRL_NODE_DEFS and node_def != "cat-sdwan-edge":
-            continue
         is_edge = node_def == "cat-sdwan-edge"
+        if node_def not in SDWAN_CTRL_NODE_DEFS and not is_edge:
+            continue
         override = edge_version if is_edge else control_version
         if override:
-            version = override
-        else:
-            img = node.get("image_definition") or ""
-            parts = img.split("-")
-            version = parts[-1] if parts and parts[-1][:1].isdigit() else None
-        if not version:
+            version = _g1_edge_image_version(node, override) if is_edge else override
+            if (node_def, version) not in resolved:
+                resolved[node_def, version] = resolve_image(cml, node_def, version)
+            node["image_definition"] = resolved[node_def, version]
             continue
-        if is_edge:
-            version = _edge_image_version(node, version)
-        key = f"{node_def}:{version}"
-        if key in checked:
+        image_id = node.get("image_definition")
+        if not image_id:
             continue
-        checked.add(key)
-        resolve_image(cml, node_def, version)
+        if node_def not in available:
+            available[node_def] = {
+                img["id"] for img in cml.definitions.image_definitions_for_node_definition(node_def)
+            }
+        if image_id not in available[node_def]:
+            log.error(
+                "Image %s from the backup is not in CML. Upload it, or override the version "
+                "with --contr-version / --edge-version.",
+                image_id,
+            )
+            raise typer.Exit(1)
 
 
 def _find_lab_by_manager(cml: Any, manager_ip: str, manager_port: int, patty: bool) -> Any:
@@ -317,8 +324,6 @@ def _patch_topology(
     manager_user: str,
     manager_password: str,
     patty: bool,
-    control_version: str | None,
-    edge_version: str | None,
     cml: Any,
 ) -> None:
     lab_section = topology.setdefault("lab", {})
@@ -399,13 +404,9 @@ def _patch_topology(
                 pat_tag = f"pat:{manager_port}:443"
                 if pat_tag not in node["tags"]:
                     node["tags"].append(pat_tag)
-        if control_version and node_def in SDWAN_CTRL_NODE_DEFS:
-            node["image_definition"] = f"{node_def}-{control_version}"
-        if edge_version and node_def == "cat-sdwan-edge":
-            node["image_definition"] = f"{node_def}-{_edge_image_version(node, edge_version)}"
 
 
-def _edge_image_version(node: dict[str, Any], version: str) -> str:
+def _g1_edge_image_version(node: dict[str, Any], version: str) -> str:
     # Backed-up G1 edges keep their C8K-* UUIDs, so on 27.1+ they need the G1 image
     m = re.search(r"uuid\s*:\s*([\w-]+)", node_config_text(node))
     return g1_image_version(version) if m and m.group(1).startswith("C8K-") else version
