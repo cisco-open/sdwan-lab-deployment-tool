@@ -1,6 +1,18 @@
+import gzip
+import json
+import tarfile
+from pathlib import Path
+
 import pytest
 
-from catalyst_sdwan_lab.tasks.utils import _normalize_version, node_config_text
+from catalyst_sdwan_lab.tasks.utils import (
+    G1_SERIAL_FILE,
+    G2_SERIAL_FILE,
+    _normalize_version,
+    default_serial_file,
+    extract_org_name,
+    node_config_text,
+)
 
 
 @pytest.mark.parametrize(
@@ -33,3 +45,32 @@ def test_node_config_text_empty_list() -> None:
 
 def test_node_config_text_missing() -> None:
     assert node_config_text({}) == ""
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("20.15.1", G1_SERIAL_FILE),
+        ("26.1.1", G1_SERIAL_FILE),
+        ("27.1.1", G2_SERIAL_FILE),
+        ("27.01.01", G2_SERIAL_FILE),
+        ("28.1.1", G2_SERIAL_FILE),
+    ],
+)
+def test_default_serial_file(version: str, expected: Path) -> None:
+    assert default_serial_file(version) == expected
+
+
+def _chassis(path: Path) -> set[str]:
+    with gzip.open(path, "rb") as gz, tarfile.open(fileobj=gz) as tar:
+        member = tar.extractfile("viptela_serial_file")
+        assert member is not None
+        return {c["chassis"] for c in json.loads(member.read())["chassis_list"]}
+
+
+def test_g2_serial_file_extends_default() -> None:
+    g1, g2 = _chassis(G1_SERIAL_FILE), _chassis(G2_SERIAL_FILE)
+    assert g1 <= g2
+    assert any(c.startswith("VG2-") for c in g2)
+    assert not any(c.startswith("VG2-") for c in g1)
+    assert extract_org_name(G2_SERIAL_FILE) == extract_org_name(G1_SERIAL_FILE)

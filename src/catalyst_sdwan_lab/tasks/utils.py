@@ -41,7 +41,8 @@ CML_BACKUP_TEMPLATES_DIR = DATA_DIR / "cml_lab_definition" / "backup"
 CML_NODES_DEFINITION_DIR = DATA_DIR / "cml_nodes_definition"
 MANAGER_CONFIGS_DIR = DATA_DIR / "manager_configs"
 CONTROLLER_TEMPLATES_DIR = MANAGER_CONFIGS_DIR / "controller_templates"
-DEFAULT_SERIAL_FILE = DATA_DIR / "serial_files" / "serialFile.viptela"
+G1_SERIAL_FILE = DATA_DIR / "serial_files" / "serialFile-g1.viptela"
+G2_SERIAL_FILE = DATA_DIR / "serial_files" / "serialFile-g2.viptela"
 
 SDWAN_CTRL_NODE_DEFS: frozenset[str] = frozenset({
     "cat-sdwan-manager",
@@ -172,6 +173,13 @@ def parse_version(version: str) -> tuple[int, int, int]:
     except ValueError:
         return 0, 0, 0
     return major, minor, patch
+
+
+def default_serial_file(manager_version: str) -> Path:
+    # The G2 file adds C8000V-G2 (VG2-*) chassis, which only Manager 27.1+ supports
+    if parse_version(manager_version) >= (27, 1, 0):
+        return G2_SERIAL_FILE
+    return G1_SERIAL_FILE
 
 
 def _normalize_version(version: str) -> str:

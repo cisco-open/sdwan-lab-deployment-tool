@@ -24,6 +24,7 @@ from .utils import (
     configure_manager,
     connect_cml,
     console,
+    default_serial_file,
     dump_topology,
     enroll_cluster_manager,
     ensure_cluster_ip_configured,
@@ -55,7 +56,7 @@ def run(
     manager_mask: str,
     manager_gateway: str,
     backup: Path,
-    serial_file: Path,
+    serial_file: Path | None,
     control_version: str | None,
     edge_version: str | None,
     delete_existing: bool,
@@ -70,12 +71,6 @@ def run(
         log.error("Cannot use default credentials. Update Manager password and try again.")
         raise typer.Exit(1)
 
-    try:
-        org_name = extract_org_name(serial_file)
-    except ValueError as e:
-        log.error("Invalid serial file: %s", e)
-        raise typer.Exit(1)
-
     certs = load_certs()
 
     with task_progress(console) as update:
@@ -83,7 +78,6 @@ def run(
 
         update("Loading backup...")
         topology, manager_configs_dir, backup_tmpdir = _load_backup(backup)
-        check_serial_file_match(topology, serial_file)
 
         nodes = topology_nodes(topology)
         mgr = next((n for n in nodes if n.get("node_definition") == "cat-sdwan-manager"), None)
@@ -92,6 +86,14 @@ def run(
         )
         backup_version = raw_version if raw_version and raw_version[0].isdigit() else "20.15"
         version = control_version or backup_version
+
+        serial_file = serial_file or default_serial_file(version)
+        try:
+            org_name = extract_org_name(serial_file)
+        except ValueError as e:
+            log.error("Invalid serial file: %s", e)
+            raise typer.Exit(1)
+        check_serial_file_match(topology, serial_file)
 
         major, minor, patch = parse_version(version)
         if pki == "cisco" and (major, minor, patch) < (20, 18, 2):

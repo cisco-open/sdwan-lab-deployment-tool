@@ -17,7 +17,7 @@ from catalyst_sdwan_lab.tasks import images as _images
 from catalyst_sdwan_lab.tasks import restore as _restore
 from catalyst_sdwan_lab.tasks import setup as _setup
 from catalyst_sdwan_lab.tasks import sign as _sign
-from catalyst_sdwan_lab.tasks.utils import DEFAULT_SERIAL_FILE, console
+from catalyst_sdwan_lab.tasks.utils import console
 
 app = typer.Typer(no_args_is_help=True)
 images_app = typer.Typer(no_args_is_help=True)
@@ -207,7 +207,11 @@ def deploy(
     ] = False,
     serial_file: Annotated[
         Optional[Path],
-        typer.Option("--serial-file", help="Custom .viptela file (org name extracted for file)"),
+        typer.Option(
+            "--serial-file",
+            help="Custom .viptela file (org name extracted from file). "
+            "Default: bundled file, with C8000V-G2 serials for Manager 27.1+",
+        ),
     ] = None,
     pki: Annotated[
         str, typer.Option("--pki", help="Certificate signing mode: enterprise or cisco")
@@ -292,7 +296,7 @@ def deploy(
         ip_type=ip_type,
         retry=retry,
         patty=patty,
-        serial_file=serial_file or DEFAULT_SERIAL_FILE,
+        serial_file=serial_file,
         pki=pki,  # type: ignore[arg-type]
         proxy_ip=proxy_ip or "",
         proxy_port=proxy_port,
@@ -528,7 +532,11 @@ def restore(
     ] = None,
     serial_file: Annotated[
         Optional[Path],
-        typer.Option("--serial-file", help="Custom .viptela serial file"),
+        typer.Option(
+            "--serial-file",
+            help="Custom .viptela serial file. "
+            "Default: bundled file, with C8000V-G2 serials for Manager 27.1+",
+        ),
     ] = None,
     control_version: Annotated[
         Optional[str],
@@ -582,7 +590,7 @@ def restore(
         manager_mask=manager_mask or "",
         manager_gateway=manager_gateway or "",
         backup=backup,
-        serial_file=serial_file or DEFAULT_SERIAL_FILE,
+        serial_file=serial_file,
         control_version=control_version,
         edge_version=edge_version,
         delete_existing=delete_existing,

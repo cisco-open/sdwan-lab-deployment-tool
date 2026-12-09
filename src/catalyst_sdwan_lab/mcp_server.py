@@ -23,7 +23,6 @@ from catalyst_sdwan_lab.tasks import images as _images
 from catalyst_sdwan_lab.tasks import restore as _restore
 from catalyst_sdwan_lab.tasks import setup as _setup
 from catalyst_sdwan_lab.tasks import sign as _sign
-from catalyst_sdwan_lab.tasks.utils import DEFAULT_SERIAL_FILE
 
 from ._mcp_adapter import capture_task_async, poll_job, start_job
 
@@ -222,7 +221,7 @@ async def deploy(
         ip_type=ip_type,
         retry=retry,
         patty=patty,
-        serial_file=Path(serial_file) if serial_file else DEFAULT_SERIAL_FILE,
+        serial_file=Path(serial_file) if serial_file else None,
         pki=pki,
         proxy_ip=proxy_ip,
         proxy_port=proxy_port,
@@ -489,7 +488,7 @@ async def restore_lab(
         manager_mask=manager_mask or "",
         manager_gateway=manager_gateway or "",
         backup=Path(backup_path),
-        serial_file=Path(serial_file) if serial_file else DEFAULT_SERIAL_FILE,
+        serial_file=Path(serial_file) if serial_file else None,
         control_version=control_version,
         edge_version=edge_version,
         delete_existing=delete_existing,

@@ -26,6 +26,7 @@ from .utils import (
     configure_manager,
     connect_cml,
     console,
+    default_serial_file,
     extract_org_name,
     load_certs,
     onboard_control_components,
@@ -68,7 +69,7 @@ def run(
     ip_type: str,
     retry: bool,
     patty: bool,
-    serial_file: Path,
+    serial_file: Path | None,
     pki: Literal["enterprise", "cisco"] = "enterprise",
     proxy_ip: str = "",
     proxy_port: str = "80",
@@ -99,6 +100,7 @@ def run(
     ):
         log.warning("CPU/RAM overrides are ignored with --retry; the lab already exists.")
 
+    serial_file = serial_file or default_serial_file(version)
     try:
         org_name = extract_org_name(serial_file)
     except ValueError as e:
