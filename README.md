@@ -155,9 +155,19 @@ csdwan images upload              # searches current directory
 csdwan images upload --dir /path/to/images
 ```
 
+Edge images are recognized by file name. From 27.1, C8000V-G2 is the default edge, so it gets the plain image ID:
+
+| File | Version | CML image ID |
+|---|---|---|
+| `c8000v-universalk9_*_serial.<ver>.qcow2` (C8000V) | below 27.1 | `cat-sdwan-edge-<ver>` |
+| `c8000vsr-x86_64-universalk9_*_serial.<ver>.qcow2` (C8000V-G2) | 27.1 and later | `cat-sdwan-edge-<ver>` |
+| `c8000v-universalk9_*_serial.<ver>.qcow2` (C8000V) | 27.1 and later | `cat-sdwan-edge-g1-<ver>` |
+
+`add` with `--gen 1` on 27.1+ uses the `cat-sdwan-edge-g1-<ver>` image.
+
 #### `images delete`
 
-Deletes image definitions and files for the specified version(s).
+Deletes image definitions and files for the specified version(s), including the `cat-sdwan-edge-g1-<ver>` image of that version.
 
 ```sh
 csdwan images delete 20.12.1

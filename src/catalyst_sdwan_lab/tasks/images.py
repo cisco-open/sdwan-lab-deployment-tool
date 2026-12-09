@@ -19,7 +19,15 @@ from virl2_client.exceptions import APIError
 
 from catalyst_sdwan_lab.cml_client import upload_image_file
 
-from .utils import SDWAN_ALL_NODE_DEFS, connect_cml, console, make_updater, task_progress
+from .utils import (
+    SDWAN_ALL_NODE_DEFS,
+    connect_cml,
+    console,
+    g1_image_version,
+    make_updater,
+    parse_version,
+    task_progress,
+)
 
 log = logging.getLogger(__name__)
 
@@ -31,7 +39,8 @@ _VIPTELA_TYPE_MAP = {
 }
 
 _VIPTELA_RE = re.compile(r"viptela-(vmanage|smart|edge|bond)-([\d.]+)-")
-_C8000V_RE = re.compile(r"c8000v-universalk9_\d+G_serial\.([\w.]+)\.qcow2$")
+_C8000V_RE = re.compile(r"c8000vsr-x86_64-universalk9_\d+G_serial\.([\w.]+)\.qcow2$")
+_C8000V_G1_RE = re.compile(r"c8000v-universalk9_\d+G_serial\.([\w.]+)\.qcow2$")
 
 
 def _normalize_id(image_id: str) -> str:
@@ -40,7 +49,8 @@ def _normalize_id(image_id: str) -> str:
         prefix = f"{node_type}-"
         if image_id.startswith(prefix):
             version = image_id[len(prefix):]
-            return f"{node_type}-{version.replace('-', '.')}"
+            g1, version = ("g1-", version[3:]) if version.startswith("g1-") else ("", version)
+            return f"{node_type}-{g1}{version.replace('-', '.')}"
     return image_id
 
 
@@ -50,7 +60,13 @@ def _parse_filename(filename: str) -> tuple[str, str] | None:
         return _VIPTELA_TYPE_MAP[m.group(1)], m.group(2)
     m = _C8000V_RE.match(filename)
     if m:
+        if parse_version(m.group(1)) < (27, 1, 0):
+            log.warning("Skipping %s: C8000V-G2 images require version 27.1 or later", filename)
+            return None
         return "cat-sdwan-edge", m.group(1)
+    m = _C8000V_G1_RE.match(filename)
+    if m:
+        return "cat-sdwan-edge", g1_image_version(m.group(1))
     return None
 
 
@@ -160,12 +176,9 @@ def delete(
                 _normalize_id(img["id"]): img
                 for img in cml.definitions.image_definitions()
             }
-            to_delete = [
-                (f"{node_type}-{version}", image_map[f"{node_type}-{version}"])
-                for version in versions
-                for node_type in SDWAN_ALL_NODE_DEFS
-                if f"{node_type}-{version}" in image_map
-            ]
+            ids = [f"{nt}-{v}" for v in versions for nt in SDWAN_ALL_NODE_DEFS]
+            ids += [f"cat-sdwan-edge-g1-{v}" for v in versions]
+            to_delete = [(i, image_map[i]) for i in ids if i in image_map]
             progress.remove_task(status)
 
             if not to_delete:

@@ -5,6 +5,7 @@ import pytest
 
 from catalyst_sdwan_lab.tasks.restore import (
     _controllers_have_device_template,
+    _edge_image_version,
     _find_backup_root,
     _find_primary_manager_id,
     _load_backup,
@@ -131,3 +132,17 @@ class TestControllersHaveDeviceTemplate:
         (attached / "controller_basic.json").write_text(json.dumps([{"personality": "vsmart"}]))
 
         assert _controllers_have_device_template(tmp_path) is True
+
+
+class TestEdgeImageVersion:
+    def _node(self, uuid: str) -> dict:
+        return {"node_definition": "cat-sdwan-edge", "configuration": f" - uuid : {uuid}\n"}
+
+    def test_g1_edge_on_27_1_uses_g1_image(self) -> None:
+        assert _edge_image_version(self._node("C8K-ABC"), "27.01.01") == "g1-27.01.01"
+
+    def test_g1_edge_below_27_1_unchanged(self) -> None:
+        assert _edge_image_version(self._node("C8K-ABC"), "26.02.01") == "26.02.01"
+
+    def test_g2_edge_unchanged(self) -> None:
+        assert _edge_image_version(self._node("VG2-ABC"), "27.01.01") == "27.01.01"

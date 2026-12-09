@@ -182,6 +182,11 @@ def default_serial_file(manager_version: str) -> Path:
     return G1_SERIAL_FILE
 
 
+def g1_image_version(version: str) -> str:
+    # From 27.1 the plain cat-sdwan-edge-<version> image ID belongs to C8000V-G2
+    return f"g1-{version}" if parse_version(version) >= (27, 1, 0) else version
+
+
 def _normalize_version(version: str) -> str:
     def _pad(seg: str) -> str:
         i = 0
@@ -193,7 +198,7 @@ def _normalize_version(version: str) -> str:
     return ".".join(_pad(s) for s in version.split("."))
 
 
-def resolve_image(cml: ClientLibrary, node_type: str, version: str) -> str:
+def resolve_image(cml: ClientLibrary, node_type: str, version: str, hint: str = "") -> str:
     available = [
         img["id"]
         for img in cml.definitions.image_definitions_for_node_definition(node_type)
@@ -226,8 +231,8 @@ def resolve_image(cml: ClientLibrary, node_type: str, version: str) -> str:
     label = node_type.split("-")[2].title()
     versions = [img_id[len(node_type) + 1:] for img_id in available]
     log.error(
-        "%s image %s not found in CML. Available: %s",
-        label, version, ", ".join(versions) or "none",
+        "%s image %s not found in CML. Available: %s.%s",
+        label, version, ", ".join(versions) or "none", f" {hint}" if hint else "",
     )
     raise typer.Exit(1)
 

@@ -17,6 +17,7 @@ from catalyst_sdwan_lab.tasks.add import (
     _free_vedge_uuids,
     _next_device_num,
     _next_system_ip_num,
+    _resolve_edge_image,
     _wait_for_controllers_ready,
     _wait_for_csrs,
 )
@@ -543,6 +544,36 @@ class TestEdgeDeviceModel:
     def test_generation_2_rejected_below_27_1(self, manager: str, edge: str) -> None:
         with pytest.raises(Exit):
             _edge_device_model(manager, edge, 2)
+
+
+class TestResolveEdgeImage:
+    def _cml(self, *ids: str) -> MagicMock:
+        cml = MagicMock()
+        cml.definitions.image_definitions_for_node_definition.return_value = [
+            {"id": i} for i in ids
+        ]
+        return cml
+
+    def test_g2_uses_plain_id(self) -> None:
+        cml = self._cml("cat-sdwan-edge-27.01.01", "cat-sdwan-edge-g1-27.01.01")
+        assert _resolve_edge_image(cml, "27.1.1", "vedge-C8000V-G2") == "cat-sdwan-edge-27.01.01"
+
+    def test_g1_from_27_1_uses_g1_id(self) -> None:
+        cml = self._cml("cat-sdwan-edge-27.01.01", "cat-sdwan-edge-g1-27.01.01")
+        assert (
+            _resolve_edge_image(cml, "27.1.1", "vedge-C8000V-SD-ROUTING")
+            == "cat-sdwan-edge-g1-27.01.01"
+        )
+
+    def test_g1_below_27_1_uses_plain_id(self) -> None:
+        cml = self._cml("cat-sdwan-edge-26.02.01")
+        assert _resolve_edge_image(cml, "26.2.1", "vedge-C8000V") == "cat-sdwan-edge-26.02.01"
+
+    def test_missing_g2_image_fails_with_hint(self, caplog: pytest.LogCaptureFixture) -> None:
+        cml = self._cml("cat-sdwan-edge-g1-27.01.01")
+        with pytest.raises(Exit):
+            _resolve_edge_image(cml, "27.1.1", "vedge-C8000V-G2")
+        assert "c8000vsr-x86_64" in caplog.text and "--gen 1" in caplog.text
 
 
 class TestFreeVedgeUuids:

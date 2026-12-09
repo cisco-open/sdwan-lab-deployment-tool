@@ -11,6 +11,7 @@ from catalyst_sdwan_lab.tasks.utils import (
     _normalize_version,
     default_serial_file,
     extract_org_name,
+    g1_image_version,
     node_config_text,
 )
 
@@ -74,3 +75,11 @@ def test_g2_serial_file_extends_default() -> None:
     assert any(c.startswith("VG2-") for c in g2)
     assert not any(c.startswith("VG2-") for c in g1)
     assert extract_org_name(G2_SERIAL_FILE) == extract_org_name(G1_SERIAL_FILE)
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [("26.02.01", "26.02.01"), ("17.15.1", "17.15.1"), ("27.01.01", "g1-27.01.01")],
+)
+def test_g1_image_version(version: str, expected: str) -> None:
+    assert g1_image_version(version) == expected

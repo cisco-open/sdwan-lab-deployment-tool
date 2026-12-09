@@ -29,7 +29,9 @@ from .utils import (
     enroll_cluster_manager,
     ensure_cluster_ip_configured,
     extract_org_name,
+    g1_image_version,
     load_certs,
+    node_config_text,
     onboard_control_components,
     parse_version,
     resolve_image,
@@ -285,6 +287,8 @@ def _check_images(
             version = parts[-1] if parts and parts[-1][:1].isdigit() else None
         if not version:
             continue
+        if is_edge:
+            version = _edge_image_version(node, version)
         key = f"{node_def}:{version}"
         if key in checked:
             continue
@@ -398,7 +402,13 @@ def _patch_topology(
         if control_version and node_def in SDWAN_CTRL_NODE_DEFS:
             node["image_definition"] = f"{node_def}-{control_version}"
         if edge_version and node_def == "cat-sdwan-edge":
-            node["image_definition"] = f"{node_def}-{edge_version}"
+            node["image_definition"] = f"{node_def}-{_edge_image_version(node, edge_version)}"
+
+
+def _edge_image_version(node: dict[str, Any], version: str) -> str:
+    # Backed-up G1 edges keep their C8K-* UUIDs, so on 27.1+ they need the G1 image
+    m = re.search(r"uuid\s*:\s*([\w-]+)", node_config_text(node))
+    return g1_image_version(version) if m and m.group(1).startswith("C8K-") else version
 
 
 def _find_primary_manager_id(topology: Any) -> str | None:

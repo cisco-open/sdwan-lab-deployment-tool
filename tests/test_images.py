@@ -16,6 +16,9 @@ class TestNormalizeId:
     def test_edge_dashes_to_dots(self):
         assert _normalize_id("cat-sdwan-edge-17-13-01a") == "cat-sdwan-edge-17.13.01a"
 
+    def test_edge_g1_dashes_to_dots(self):
+        assert _normalize_id("cat-sdwan-edge-g1-27-01-01") == "cat-sdwan-edge-g1-27.01.01"
+
     def test_unknown_prefix_passthrough(self):
         assert _normalize_id("some-other-id") == "some-other-id"
 
@@ -39,6 +42,17 @@ class TestParseFilename:
     def test_c8000v(self):
         result = _parse_filename("c8000v-universalk9_16G_serial.17.13.01a.qcow2")
         assert result == ("cat-sdwan-edge", "17.13.01a")
+
+    def test_c8000v_g2(self):
+        result = _parse_filename("c8000vsr-x86_64-universalk9_8G_serial.27.01.01.qcow2")
+        assert result == ("cat-sdwan-edge", "27.01.01")
+
+    def test_c8000v_g1_from_27_1_gets_g1_id(self):
+        result = _parse_filename("c8000v-universalk9_8G_serial.27.01.01.qcow2")
+        assert result == ("cat-sdwan-edge", "g1-27.01.01")
+
+    def test_c8000v_g2_below_27_1_skipped(self):
+        assert _parse_filename("c8000vsr-x86_64-universalk9_8G_serial.26.02.01.qcow2") is None
 
     def test_unrecognized_returns_none(self):
         assert _parse_filename("some-random-file.qcow2") is None
