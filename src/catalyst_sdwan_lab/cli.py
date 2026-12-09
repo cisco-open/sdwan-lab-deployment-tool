@@ -207,11 +207,7 @@ def deploy(
     ] = False,
     serial_file: Annotated[
         Optional[Path],
-        typer.Option(
-            "--serial-file",
-            help="Custom .viptela file (org name extracted from file). "
-            "Default: bundled file, with C8000V-G2 serials for Manager 27.1+",
-        ),
+        typer.Option("--serial-file", help="Custom .viptela file (org name extracted from file)"),
     ] = None,
     pki: Annotated[
         str, typer.Option("--pki", help="Certificate signing mode: enterprise or cisco")
@@ -532,11 +528,7 @@ def restore(
     ] = None,
     serial_file: Annotated[
         Optional[Path],
-        typer.Option(
-            "--serial-file",
-            help="Custom .viptela serial file. "
-            "Default: bundled file, with C8000V-G2 serials for Manager 27.1+",
-        ),
+        typer.Option("--serial-file", help="Custom .viptela serial file"),
     ] = None,
     control_version: Annotated[
         Optional[str],

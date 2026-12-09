@@ -18,7 +18,6 @@ from catalyst_sdwan_lab.manager_client import ManagerAPIError, ManagerClient
 from .utils import (
     CML_DEPLOY_TEMPLATES_DIR,
     CONTROLLER_TEMPLATES_DIR,
-    G2_SERIAL_FILE,
     SDWAN_CTRL_NODE_DEFS,
     VALIDATOR_FQDN,
     Certs,
@@ -27,8 +26,8 @@ from .utils import (
     configure_manager,
     connect_cml,
     console,
+    default_serial_file,
     extract_org_name,
-    g1_serial_file,
     load_certs,
     onboard_control_components,
     parse_version,
@@ -101,7 +100,7 @@ def run(
     ):
         log.warning("CPU/RAM overrides are ignored with --retry; the lab already exists.")
 
-    serial_file = serial_file or g1_serial_file(version) or G2_SERIAL_FILE
+    serial_file = serial_file or default_serial_file(version)
     try:
         org_name = extract_org_name(serial_file)
     except ValueError as e:

@@ -16,7 +16,6 @@ from catalyst_sdwan_lab.ssh_client import fix_sdrouting_default_route
 
 from .delete import run as _delete_lab
 from .utils import (
-    G2_SERIAL_FILE,
     SDWAN_CTRL_NODE_DEFS,
     Certs,
     check_serial_file_match,
@@ -25,12 +24,12 @@ from .utils import (
     configure_manager,
     connect_cml,
     console,
+    default_serial_file,
     dump_topology,
     enroll_cluster_manager,
     ensure_cluster_ip_configured,
     extract_org_name,
     g1_image_version,
-    g1_serial_file,
     load_certs,
     node_config_text,
     onboard_control_components,
@@ -90,7 +89,7 @@ def run(
         backup_version = raw_version if raw_version and raw_version[0].isdigit() else "20.15"
         version = control_version or backup_version
 
-        serial_file = serial_file or g1_serial_file(version) or G2_SERIAL_FILE
+        serial_file = serial_file or default_serial_file(version)
         try:
             org_name = extract_org_name(serial_file)
         except ValueError as e:

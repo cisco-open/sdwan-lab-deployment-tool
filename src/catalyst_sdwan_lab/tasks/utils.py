@@ -175,9 +175,11 @@ def parse_version(version: str) -> tuple[int, int, int]:
     return major, minor, patch
 
 
-def g1_serial_file(manager_version: str) -> Path | None:
-    # Managers before 27.1 don't know the C8000V-G2 (VG2-*) chassis in the default G2 file
-    return G1_SERIAL_FILE if parse_version(manager_version) < (27, 1, 0) else None
+def default_serial_file(manager_version: str) -> Path:
+    # Managers before 27.1 don't know the C8000V-G2 (VG2-*) chassis in the G2 file
+    if parse_version(manager_version) < (27, 1, 0):
+        return G1_SERIAL_FILE
+    return G2_SERIAL_FILE
 
 
 def g1_image_version(version: str) -> str:

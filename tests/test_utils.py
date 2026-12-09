@@ -9,9 +9,9 @@ from catalyst_sdwan_lab.tasks.utils import (
     G1_SERIAL_FILE,
     G2_SERIAL_FILE,
     _normalize_version,
+    default_serial_file,
     extract_org_name,
     g1_image_version,
-    g1_serial_file,
     node_config_text,
 )
 
@@ -53,13 +53,13 @@ def test_node_config_text_missing() -> None:
     [
         ("20.15.1", G1_SERIAL_FILE),
         ("26.1.1", G1_SERIAL_FILE),
-        ("27.1.1", None),
-        ("27.01.01", None),
-        ("28.1.1", None),
+        ("27.1.1", G2_SERIAL_FILE),
+        ("27.01.01", G2_SERIAL_FILE),
+        ("28.1.1", G2_SERIAL_FILE),
     ],
 )
-def test_g1_serial_file(version: str, expected: Path | None) -> None:
-    assert g1_serial_file(version) == expected
+def test_default_serial_file(version: str, expected: Path) -> None:
+    assert default_serial_file(version) == expected
 
 
 def _chassis(path: Path) -> set[str]:
