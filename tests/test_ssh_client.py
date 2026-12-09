@@ -1,5 +1,4 @@
-import time
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -81,7 +80,10 @@ class TestStripSdroutingConfig:
         assert "Router#" not in result
 
     def test_skips_building_configuration_header(self) -> None:
-        raw = "show run\r\n*May 1 log message\nBuilding configuration...\nCurrent configuration: 1000 bytes\n!\nhostname R\nRouter#"
+        raw = (
+            "show run\r\n*May 1 log message\nBuilding configuration...\n"
+            "Current configuration: 1000 bytes\n!\nhostname R\nRouter#"
+        )
         result = _strip_sdrouting_config(raw)
         assert "log message" not in result
         assert "Building configuration" not in result

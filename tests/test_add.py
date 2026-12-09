@@ -15,8 +15,8 @@ from catalyst_sdwan_lab.tasks.add import (
     _drop_unsupported_variables,
     _edge_device_model,
     _find_edge_image,
-    _is_c8000v_g2,
     _free_vedge_uuids,
+    _is_c8000v_g2,
     _next_device_num,
     _next_system_ip_num,
     _wait_for_controllers_ready,
@@ -84,11 +84,19 @@ class TestDetectIpType:
         assert detect_ip_type(lab) == "v4"
 
     def test_v4_config(self) -> None:
-        node = _make_node("ctrl", configuration="ip address 172.16.0.101/24", node_definition="cat-sdwan-controller")
+        node = _make_node(
+            "ctrl",
+            configuration="ip address 172.16.0.101/24",
+            node_definition="cat-sdwan-controller",
+        )
         assert detect_ip_type(_make_lab([node])) == "v4"
 
     def test_v6_config(self) -> None:
-        node = _make_node("ctrl", configuration="ipv6 address fc00:172:16::101/64", node_definition="cat-sdwan-controller")
+        node = _make_node(
+            "ctrl",
+            configuration="ipv6 address fc00:172:16::101/64",
+            node_definition="cat-sdwan-controller",
+        )
         assert detect_ip_type(_make_lab([node])) == "v6"
 
     def test_dual_config(self) -> None:
@@ -100,7 +108,9 @@ class TestDetectIpType:
         assert detect_ip_type(_make_lab([node])) == "dual"
 
     def test_validator_node_not_used_as_reference(self) -> None:
-        node = _make_node("vldtr", configuration="fc00:172:16::201/64", node_definition="cat-sdwan-validator")
+        node = _make_node(
+            "vldtr", configuration="fc00:172:16::201/64", node_definition="cat-sdwan-validator"
+        )
         assert detect_ip_type(_make_lab([node])) == "v4"
 
     def test_none_configuration_treated_as_v4(self) -> None:
@@ -126,7 +136,9 @@ class TestNextDeviceNum:
         assert _next_device_num(lab, _VLDTR_NUM_RE) == "03"
 
     def test_edge_regex_ignores_controllers_and_validators(self) -> None:
-        lab = _make_lab([_make_node("Controller01"), _make_node("Validator01"), _make_node("Edge03")])
+        lab = _make_lab(
+            [_make_node("Controller01"), _make_node("Validator01"), _make_node("Edge03")]
+        )
         assert _next_device_num(lab, _EDGE_NUM_RE) == "04"
 
     def test_sdrouting_regex_ignores_edges(self) -> None:

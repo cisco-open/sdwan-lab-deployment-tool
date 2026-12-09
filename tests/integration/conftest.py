@@ -12,7 +12,8 @@ def sdwan_version() -> str:
         pytest.skip(f"Required env vars not set: {', '.join(missing)}")
     if not os.environ.get("MANAGER_PORT") and not os.environ.get("MANAGER_IP"):
         pytest.skip(
-            "Set MANAGER_PORT (PATty mode) or MANAGER_IP + MANAGER_MASK + MANAGER_GATEWAY (direct mode)"
+            "Set MANAGER_PORT (PATty mode) or "
+            "MANAGER_IP + MANAGER_MASK + MANAGER_GATEWAY (direct mode)"
         )
     return os.environ["SDWAN_VERSION"]
 

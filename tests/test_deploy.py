@@ -266,7 +266,9 @@ class TestOnboardControlComponents:
         client = self._make_client()
         client.add_controller.side_effect = ManagerAPIError("some other error")
         with pytest.raises(ManagerAPIError):
-            onboard_control_components(client, MagicMock(), self._V4_COMPONENTS, on_status=MagicMock())
+            onboard_control_components(
+                client, MagicMock(), self._V4_COMPONENTS, on_status=MagicMock()
+            )
 
     def test_always_fetches_controllers_for_signing(self) -> None:
         client = self._make_client()
