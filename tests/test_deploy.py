@@ -445,6 +445,17 @@ class TestParseVersion:
     def test_garbage_falls_back_to_zero(self) -> None:
         assert parse_version("not-a-version") == (0, 0, 0)
 
+    @pytest.mark.parametrize(
+        ("version", "expected"),
+        [
+            ("27.1.999-5638", (27, 1, 999)),
+            ("17.15.01a", (17, 15, 1)),
+            ("20.18.2.1", (20, 18, 2)),
+        ],
+    )
+    def test_ignores_suffixes(self, version: str, expected: tuple[int, int, int]) -> None:
+        assert parse_version(version) == expected
+
 
 class TestCheckIpFree:
     def test_exits_if_ip_in_use(self) -> None:

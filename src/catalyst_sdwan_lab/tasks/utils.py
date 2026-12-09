@@ -168,10 +168,10 @@ def load_certs() -> Certs:
 
 
 def parse_version(version: str) -> tuple[int, int, int]:
-    try:
-        major, minor, patch = (int(x) for x in (version.split(".")[:3] + ["0", "0"])[:3])
-    except ValueError:
+    m = re.match(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?", version)
+    if not m:
         return 0, 0, 0
+    major, minor, patch = (int(g or 0) for g in m.groups())
     return major, minor, patch
 
 

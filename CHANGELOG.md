@@ -1,7 +1,6 @@
 # Catalyst SD-WAN Lab (unreleased)
 
 - Add C8000V-G2 edge support for SD-WAN 27.1+: `images upload` recognizes `c8000vsr-x86_64-universalk9_*_serial.<ver>.qcow2` files, and `add edge`/`add sdrouting` onboard them as `vedge-C8000V-G2` (`vedge-C8000V-G2-SD-ROUTING`)
-- The edge generation now follows the uploaded image file, so engineering builds (e.g. `BLD_...`) work without a numeric version; a C8000V-G2 image requires Manager 27.1 or later
 - Add `--gen`/`--generation` to `add` (and `generation` to the MCP `add_devices` tool) to pick first-generation C8000V on 27.1+; a value that contradicts the image is an error
 - From 27.1, `cat-sdwan-edge-<ver>` is the C8000V-G2 image; first-generation C8000V images of 27.1+ are uploaded as `cat-sdwan-edge-g1-<ver>`, and `images delete` removes both
 - `deploy` and `restore` upload `serialFile-g2.viptela` (adds 20 C8000V-G2 serials) for Manager 27.1+ and `serialFile-g1.viptela` otherwise, unless `--serial-file` is given
