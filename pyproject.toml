@@ -1,6 +1,6 @@
 [project]
 name = "catalyst-sdwan-lab"
-version = "3.2.1"
+version = "3.2.2"
 description = "Automation tool for Cisco Catalyst SD-WAN labs in CML"
 authors = [{ name = "Tomasz Zarski", email = "tzarski@cisco.com" }]
 license = { text = "BSD-3-Clause" }
@@ -13,7 +13,8 @@ dependencies = [
     "requests>=2.34.2",
     "rich>=13.0",
     "typer>=0.26.7",
-    "virl2-client>=2.8.0",
+    "virl2-client>=2.11.0",
+    "httpx2>=2.14",
     "paramiko>=5.0.0",
     "cisco-sdwan>=1.28",
 ]
@@ -27,7 +28,7 @@ csdwan = "catalyst_sdwan_lab.cli:app"
 csdwan-mcp = "catalyst_sdwan_lab.mcp_server:main"
 
 [build-system]
-requires = ["uv_build>=0.11.22,<0.13"]
+requires = ["uv_build>=0.11.22,<0.14"]
 build-backend = "uv_build"
 
 [tool.ruff]

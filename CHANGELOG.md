@@ -1,3 +1,9 @@
+# Catalyst SD-WAN Lab 3.2.2 [Dec 3, 2026]
+
+- Update to `virl2-client` 2.11, which moved from `httpx` to `httpx2`; an unreachable CML is reported as `Cannot reach CML` again instead of a raw traceback
+- Raise the minimum supported CML version to 2.9 (`virl2-client` 2.11 supports only the last three CML minor versions)
+- Show a clear `CML 2.9 or later is required (found <version>)` error on older CML instead of an unhandled `InitializationError`
+
 # Catalyst SD-WAN Lab 3.2.1 [Sep 15, 2026]
 
 - Fix `csdwan-mcp` failing to start on fresh installs with `ModuleNotFoundError: No module named 'mcp.server.fastmcp'` — the MCP server now targets the mcp 2.x SDK, which renamed `FastMCP` to `MCPServer` (the optional extra is now `mcp[cli]>=2.0.0`)
