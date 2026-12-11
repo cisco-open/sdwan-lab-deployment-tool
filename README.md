@@ -533,10 +533,10 @@ Per CML lab:
 
 Without `--serial-file`, `deploy` and `restore` upload a bundled serial file chosen by the Manager version:
 
-| Manager version | Serial file | SD-WAN Edges (C8000V) | SD-WAN Edges (C8000V-G2) | SD-Routing Edges (C8000V) |
-|---|---|---|---|---|
-| below 27.1 | `serialFile-g1.viptela` | 20 | — | 10 |
-| 27.1 and later | `serialFile-g2.viptela` | 20 | 20 | 15 |
+| Manager version | Serial file | SD-WAN Edges (C8000V) | SD-WAN Edges (C8000V-G2) | SD-Routing Edges (C8000V) | SD-Routing Edges (C8000V-G2) |
+|---|---|---|---|---|---|
+| below 27.1 | `serialFile-g1.viptela` | 20 | — | 10 | — |
+| 27.1 and later | `serialFile-g2.viptela` | 20 | 20 | 15 | 20 |
 
 The G2 file contains every serial from the G1 file with the same organization name, so a backup taken before 27.1 can be restored onto Manager 27.1+.
 
