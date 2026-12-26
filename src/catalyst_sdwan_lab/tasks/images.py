@@ -112,6 +112,7 @@ def upload(cml_host: str, cml_user: str, cml_password: str, images_dir: Path) ->
                         "label": label,
                         "disk_image": path.name,
                     })
+                    existing.add(norm_id)
                     log.info("Uploaded %s", norm_id)
                     console.print(f"  [green]UPLOADED[/green] {norm_id}")
         finally:
