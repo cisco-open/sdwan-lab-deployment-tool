@@ -106,6 +106,9 @@ class TestResolveImage:
         "node_type, requested, installed",
         [
             ("cat-sdwan-controller", "26.1.1.1", "26.01.01"),
+            ("cat-sdwan-controller", "26.01.01.01", "26.01.01"),
+            ("cat-sdwan-validator", "26.01.01.01", "26-01-01"),
+            ("cat-sdwan-validator", "26.01.01.02", "26-01-01-01"),
             ("cat-sdwan-validator", "26.1.2", "26-01-01"),
             ("cat-sdwan-controller", "26.01.02", "26.01.01"),
         ],
