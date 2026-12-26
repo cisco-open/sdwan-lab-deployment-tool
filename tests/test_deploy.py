@@ -102,6 +102,26 @@ class TestResolveImage:
         result = resolve_image(cml, "cat-sdwan-controller", "20.15.2")
         assert result == "cat-sdwan-controller-20.15.1"
 
+    @pytest.mark.parametrize(
+        "node_type, requested, installed",
+        [
+            ("cat-sdwan-controller", "26.1.1.1", "26.01.01"),
+            ("cat-sdwan-controller", "26.01.01.01", "26.01.01"),
+            ("cat-sdwan-validator", "26.01.01.01", "26-01-01"),
+            ("cat-sdwan-validator", "26.01.01.02", "26-01-01-01"),
+            ("cat-sdwan-validator", "26.1.2", "26-01-01"),
+            ("cat-sdwan-controller", "26.01.02", "26.01.01"),
+        ],
+    )
+    def test_zero_padded_fallback(self, node_type: str, requested: str, installed: str) -> None:
+        image_id = f"{node_type}-{installed}"
+        assert resolve_image(self._make_cml([image_id]), node_type, requested) == image_id
+
+    def test_padded_exact_version_precedes_fallback(self) -> None:
+        cml = self._make_cml(["cat-sdwan-controller-26.1.1", "cat-sdwan-controller-26-01-02"])
+        result = resolve_image(cml, "cat-sdwan-controller", "26.1.2")
+        assert result == "cat-sdwan-controller-26-01-02"
+
     def test_manager_no_fallback_exits(self) -> None:
         cml = self._make_cml(["cat-sdwan-manager-20.15.1"])
         with pytest.raises(Exit):

@@ -206,12 +206,17 @@ def resolve_image(cml: ClientLibrary, node_type: str, version: str) -> str:
         return f"{node_type}-{normalized_dash}"
     if node_type in ("cat-sdwan-controller", "cat-sdwan-validator"):
         parts = version.split(".")
-        if len(parts) == 4 and parts[-1] == "1":
+        last = int(parts[-1])
+        if len(parts) == 4 and last == 1:
             fallback_version = ".".join(parts[:-1])
         else:
-            parts[-1] = str(int(parts[-1]) - 1)
+            parts[-1] = str(last - 1)
             fallback_version = ".".join(parts)
-        for fv in (fallback_version, fallback_version.replace(".", "-")):
+        # Preserve the existing fallback order, then try CML's zero-padded IDs.
+        padded = _normalize_version(fallback_version)
+        for fv in (
+            fallback_version, fallback_version.replace(".", "-"), padded, padded.replace(".", "-")
+        ):
             if f"{node_type}-{fv}" in available:
                 log.debug("%s: exact version not found, using %s", node_type, fv)
                 return f"{node_type}-{fv}"
