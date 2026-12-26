@@ -1,6 +1,8 @@
+from unittest.mock import MagicMock, patch
+
 import pytest
 
-from catalyst_sdwan_lab.tasks.images import _normalize_id, _parse_filename
+from catalyst_sdwan_lab.tasks.images import _normalize_id, _parse_filename, upload
 
 
 class TestNormalizeId:
@@ -45,3 +47,31 @@ class TestParseFilename:
 
     def test_non_sdwan_qcow2_returns_none(self):
         assert _parse_filename("iosv-158-3.qcow2") is None
+
+
+def test_upload_skips_duplicate_definitions_in_one_directory(tmp_path):
+    # Both bond and edge map to the same validator image ID.
+    for kind in ("bond", "edge", "smart"):
+        (tmp_path / f"viptela-{kind}-20.15.4-genericx86-64.qcow2").touch()
+
+    cml = MagicMock()
+    cml.definitions.image_definitions.return_value = []
+    cml.definitions.node_definitions.return_value = [
+        {"id": "cat-sdwan-validator", "ui": {"label": "Validator"}},
+        {"id": "cat-sdwan-controller", "ui": {"label": "Controller"}},
+    ]
+    with (
+        patch("catalyst_sdwan_lab.tasks.images.connect_cml", return_value=cml),
+        patch("catalyst_sdwan_lab.tasks.images.upload_image_file") as send,
+    ):
+        upload("example.test", "", "", tmp_path)
+
+    assert [call.args[1].name for call in send.call_args_list] == [
+        "viptela-bond-20.15.4-genericx86-64.qcow2",
+        "viptela-smart-20.15.4-genericx86-64.qcow2",
+    ]
+    definitions = cml.definitions.upload_image_definition.call_args_list
+    assert [call.args[0]["id"] for call in definitions] == [
+        "cat-sdwan-validator-20.15.4",
+        "cat-sdwan-controller-20.15.4",
+    ]
